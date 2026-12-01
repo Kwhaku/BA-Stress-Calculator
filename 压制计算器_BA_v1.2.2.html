@@ -207,8 +207,18 @@ function levelName(l){ return l === 0 ? '平静' : (l === 1 ? '惊恐' : '恐慌
 
 /* ---------- 列表填充 ---------- */
 const ICON = {inf:'INF',rec:'REC',veh:'VEH',sup:'SUP',hel:'HEL',air:'AIR'};
-function fillSelect(sel, arr, text){
-  sel.innerHTML = arr.map(x => '<option value="'+x.i+'">'+text(x)+'</option>').join('');
+function fillSelect(sel, arr, text, placeholder){
+  sel.innerHTML = '<option value="">' + (placeholder || '— 请选择 —') + '</option>' +
+    arr.map(x => '<option value="'+x.i+'">'+text(x)+'</option>').join('');
+}
+function clearResults(){
+  ['oDmg','oDS','oShock','oPanic','oKill'].forEach(id => { const el = $(id); if (el) el.textContent = '—'; });
+  const t = $('oTable'); if (t) t.innerHTML = '';
+  const n = $('oNote'); if (n) n.textContent = '';
+  const l = $('oLevel'); if (l) l.textContent = '请先选择目标与弹药（可输入名称搜索）';
+  const b = $('barFill'); if (b) b.style.width = '0%';
+  const ms = $('markShock'); if (ms) ms.style.left = '0%';
+  const mp = $('markPanic'); if (mp) mp.style.left = '0%';
 }
 function targetText(u){ return '['+(ICON[u.c]||u.c)+'] '+u.n+'  (HP '+u.hp+')'; }
 function ammoText(a){ return a.n+'  (ΔS '+a.st+')'; }
@@ -218,17 +228,21 @@ let curFace = 0, curTgt = null, curAmmo = null;
 function applyFilterT(){
   const q = $('tq').value.trim().toLowerCase();
   const arr = DATA.units.filter(u => !q || u.n.toLowerCase().includes(q) || String(u.i) === q);
-  fillSelect($('tgt'), arr.slice(0, 300), targetText);
-  if (arr.length) { $('tgt').value = arr[0].i; curTgt = arr[0]; onTarget(); }
+  fillSelect($('tgt'), arr.slice(0, 300), targetText, '— 请选择目标（输入名称搜索）—');
+  if (q && arr.length) { $('tgt').value = arr[0].i; curTgt = arr[0]; onTarget(); }
+  else { $('tgt').value = ''; curTgt = null; clearResults(); }
 }
 function applyFilterA(){
   const q = $('aq').value.trim().toLowerCase();
   const arr = DATA.ammos.filter(a => !q || a.n.toLowerCase().includes(q) || String(a.i) === q);
-  fillSelect($('ammo'), arr.slice(0, 300), ammoText);
-  if (arr.length) { $('ammo').value = arr[0].i; curAmmo = arr[0]; onAmmo(); }
+  fillSelect($('ammo'), arr.slice(0, 300), ammoText, '— 请选择弹药（输入名称搜索）—');
+  if (q && arr.length) { $('ammo').value = arr[0].i; curAmmo = arr[0]; onAmmo(); }
+  else { $('ammo').value = ''; curAmmo = null; clearResults(); }
 }
 function onTarget(){
-  curTgt = DATA.units.find(u => String(u.i) === $('tgt').value) || curTgt;
+  const tval = $('tgt').value;
+  if (!tval) { curTgt = null; const ti = $('tinfo'); if (ti) ti.textContent = ''; const ir = $('infRow'); if (ir) ir.style.display = 'none'; return; }
+  curTgt = DATA.units.find(u => String(u.i) === tval) || curTgt;
   if (!curTgt) return;
   const inf = isInfantry(curTgt);
   const avEl = document.getElementById('infArmor');
@@ -241,7 +255,9 @@ function onTarget(){
   recompute();
 }
 function onAmmo(){
-  curAmmo = DATA.ammos.find(a => String(a.i) === $('ammo').value) || curAmmo;
+  const aval = $('ammo').value;
+  if (!aval) { curAmmo = null; const ai = $('ainfo'); if (ai) ai.textContent = ''; return; }
+  curAmmo = DATA.ammos.find(a => String(a.i) === aval) || curAmmo;
   if (!curAmmo) return;
   const at = curAmmo.at === 0 ? 'Ignore 满伤' : (curAmmo.at === 1 ? 'Kinetic 动能' : 'HEAT 破甲');
   var units = (DATA.ammoUnits || {})[String(curAmmo.i)] || [];
@@ -446,10 +462,7 @@ document.querySelectorAll('#face button').forEach(b => b.onclick = () => {
 $('ver').textContent = '游戏 v1.2.2 · 单位 ' + DATA.units.length + ' · 弹药 ' + DATA.ammos.length;
 
 applyFilterT(); applyFilterA(); buildRef();
-/* 默认选一个常用组合：T-90M + RPG-18 */
-(function(){ var t = DATA.units.find(x => x.n === 'T-90M') || DATA.units.find(x => /^T-90M/.test(x.n) && !x.inf);
-  if (t) { $('tq').value = t.n; applyFilterT(); $('tgt').value = t.i; curTgt = t; onTarget(); } })();
-$('aq').value = 'RPG18'; applyFilterA();
+$('oLevel').textContent = '请先选择目标与弹药（可输入名称搜索）';
 
 /* 供自动化测试调用 */
 window.__calc = (tid, aid, face, dist, alive, useM, distM, bldN) => {
