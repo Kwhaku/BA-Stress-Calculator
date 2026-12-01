@@ -108,12 +108,14 @@ padding:3px 10px;font:inherit;font-size:12px;cursor:pointer}
       <label>手动装甲覆盖（0 = 用数据里的装甲）</label>
       <input type="number" id="armorOv" value="0" min="0" step="10">
       <div class="row" id="infRow" style="display:none">
-        <div><label>目标存活人数（步兵）</label><input type="number" id="alive" value="6" min="1" max="20" step="1"></div>
+        <div><label>目标存活人数（步兵）</label><input type="number" id="alive" value="6" min="1" max="60" step="1"></div>
+        <div><label>楼内总人数（0=按单班）</label><input type="number" id="bldN" value="0" min="0" max="60" step="1"></div>
         <div><label>计入步兵受伤倍率 M</label>
           <select id="useM"><option value="1">计入（副本 B）</option><option value="0">不计</option></select></div>
       </div>
       <div class="hint">命中距离用于 AoE 压制衰减：d = max(0, 距离 − 目标半径)，f = clamp01(1 − d/压制半径)
         （弹药 NoDamageFalloff 时 f = 1）；直击填 0 即 f = 1。<br>
+        楼内驻防：多队合并时 M 按「楼内总人数」计算（0=按单班），M = clamp(0.36+0.02N, 0, 1)，≥32 人封顶 1.0。<br>
         直射距离用于动能弹穿深衰减：pen = 近距穿深 − 差值 × clamp01((距离−2×MinRange) ÷ (2×(GroundRange−MinRange)))，射程按 2×GroundRange 计。<br>
         <b>步兵目标统一走 HEAT 公式</b>（护甲 = 步兵总护甲，默认 10）；载具才按动能/破甲分开。</div>
     </div>
@@ -274,6 +276,8 @@ function recompute(){
   const t = curTgt, a = curAmmo;
   const dist = Number($('dist').value || 0);
   const alive = Number($('alive').value || 6);
+  const _bldNEl = document.getElementById("bldN");
+  const bldN = _bldNEl ? Number(_bldNEl.value || 0) : 0;
   const useM = $('useM').value === '1';
   const {armor, threshold, panicT, f, inf} = calcOne(t, a, curFace, dist, alive, useM);
   const raw = damageRaw(a.d, penAt(a, getRdist()), armor, a.at, inf);
@@ -282,7 +286,7 @@ function recompute(){
   let stress = 0, hp = t.hp, level = 0, kills = 0, shockAt = null, panicAt = null;
   const rows = [];
   for (let n = 1; n <= 60; n++){
-    const M0 = (inf && useM) ? mFor(level, alive) : 1;
+    const M0 = (inf && useM) ? mFor(level, bldN > 0 ? bldN : alive) : 1;
     const Meff = (inf && useM) ? (M0 + (1 - M0) * (a.ic || 0)) : 1;
     const dmg = raw * Meff;
     const ds = (dmg / t.hp) * t.ms + a.st * f * Meff;
@@ -302,7 +306,7 @@ function recompute(){
   $('oKill').textContent = kills ? kills + ' 发' : '打不死（60 发内）';
   $('oLevel').textContent = '目标：' + t.n + ' ｜ 命中面 ' + ['正面','侧面','后部','顶部'][curFace] +
     ' ｜ 装甲 ' + armor + ' ｜ 阈值 惊恐 ' + Math.round(threshold) + ' / 恐慌 ' + Math.round(panicT) +
-    ' ｜ AoE 系数 f = ' + f.toFixed(3) + (inf ? ' ｜ 步兵 M' + (useM ? '（' + mFor(0, alive).toFixed(2) + ' 起）' : '未计') : '');
+    ' ｜ AoE 系数 f = ' + f.toFixed(3) + (inf ? ' ｜ 步兵 M' + (useM ? '（' + mFor(0, bldN > 0 ? bldN : alive).toFixed(2) + ' 起）' : '未计') + (bldN > 0 ? ' ｜ 楼内 ' + bldN + ' 人' : '') : '');
   $('barFill').style.width = Math.min(100, stress / t.ms * 100) + '%';
   $('markShock').style.left = (threshold / t.ms * 100) + '%';
   $('markPanic').style.left = (panicT / t.ms * 100) + '%';
@@ -430,6 +434,7 @@ const _rdEl = $('rdist'); if (_rdEl) _rdEl.oninput = recompute;
 const _iaEl = $('infArmor'); if (_iaEl) _iaEl.oninput = recompute;
 $('trad').oninput = recompute;
 $('alive').oninput = recompute;
+$('bldN').oninput = recompute;
 $('useM').onchange = recompute;
 document.querySelectorAll('#face button').forEach(b => b.onclick = () => {
   document.querySelectorAll('#face button').forEach(x => x.classList.remove('on'));
@@ -444,7 +449,7 @@ applyFilterT(); applyFilterA(); buildRef();
 $('aq').value = 'RPG18'; applyFilterA();
 
 /* 供自动化测试调用 */
-window.__calc = (tid, aid, face, dist, alive, useM, distM) => {
+window.__calc = (tid, aid, face, dist, alive, useM, distM, bldN) => {
   const t = DATA.units.find(u => u.i === tid), a = DATA.ammos.find(x => x.i === aid);
   if (!t || !a) return null;
   const {armor, threshold, panicT, f} = calcOne(t, a, face, dist, alive, useM);
@@ -452,7 +457,7 @@ window.__calc = (tid, aid, face, dist, alive, useM, distM) => {
   const raw = damageRaw(a.d, penAt(a, distM || 0), armor, a.at, inf);
   let stress = 0, hp = t.hp, level = 0, shockAt = null, panicAt = null, kills = 0, firstDS = 0, firstDmg = 0;
   for (let n = 1; n <= 200; n++){
-    const M0 = (inf && useM) ? mFor(level, alive) : 1;
+    const M0 = (inf && useM) ? mFor(level, (bldN && bldN > 0) ? bldN : alive) : 1;
     const Meff = (inf && useM) ? (M0 + (1 - M0) * (a.ic || 0)) : 1;
     const dmg = raw * Meff;
     const ds = (dmg / t.hp) * t.ms + a.st * f * Meff;
