@@ -674,7 +674,7 @@ document.querySelectorAll('#face button').forEach(b => b.onclick = () => {
   document.querySelectorAll('#face button').forEach(x => x.classList.remove('on'));
   b.classList.add('on'); curFace = Number(b.dataset.f); recompute();
 });
-$('ver').textContent = '游戏 v1.3.0（build 27034064）· 目标 ' + DATA.units.filter(u=>!u.b).length + ' 个基型（另有改型 ' + DATA.units.filter(u=>u.b).length + ' 个）· 弹药 ' + DATA.ammos.length + ' · 2026-12-02 v3';
+$('ver').textContent = '游戏 v1.3.0（build 27034064）· 目标 ' + DATA.units.filter(u=>!u.b).length + ' 个基型（另有改型 ' + DATA.units.filter(u=>u.b).length + ' 个）· 弹药 ' + DATA.ammos.length + ' · 2026-12-02 v3.2';
 
 initMeta(); applyFilterT(); applyFilterA(); buildRef();
 $('oLevel').textContent = '请先选择目标与弹药（可输入名称搜索）';
