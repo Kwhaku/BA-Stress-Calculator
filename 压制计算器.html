@@ -657,6 +657,7 @@ function buildRef(){
 /* ---------- 事件 ---------- */
 $('tq').oninput = applyFilterT;
 $('aq').oninput = applyFilterA;
+const _sv = $('showVar'); if (_sv) _sv.onchange = applyFilterT;
 const _fg = $('fG'); if (_fg) _fg.onchange = applyFilterT;
 const _ff = $('fF'); if (_ff) _ff.onchange = applyFilterA;
 const _fu = $('fU'); if (_fu) _fu.onchange = applyFilterA;
